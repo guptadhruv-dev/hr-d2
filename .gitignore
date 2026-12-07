@@ -1,0 +1,33 @@
+.archived/
+/pi-backup/
+/.agent/
+/.claude/
+/.vscode/
+/scratch.md
+
+# Runtime Data
+/data/
+
+# Default Config
+/config/local.toml
+/config/robot.toml
+
+# Models
+/models/
+*.onnx
+*.rknn
+*.rkllm
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.build/
+
+# OS
+.DS_Store

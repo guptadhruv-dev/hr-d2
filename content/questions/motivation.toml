@@ -1,0 +1,21 @@
+focus = "motivation"
+
+[[questions]]
+id = "motivation-why-role"
+text = "Why are you interested in {role}?"
+
+[[questions]]
+id = "motivation-fit"
+text = "What makes you a good fit for {role}?"
+
+[[questions]]
+id = "motivation-five-years"
+text = "Where would you like your career to be in five years, and how does {role} fit into that?"
+
+[[questions]]
+id = "motivation-learn"
+text = "What do you hope to learn in {role}?"
+
+[[questions]]
+id = "motivation-strength"
+text = "What strength would you bring to {role} that other candidates might not?"

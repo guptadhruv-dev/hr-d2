@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171b36">
+  <title>HR-D2 · Practice interview</title>
+  <link rel="stylesheet" href="/hrd2-assets/styles.css">
+  <script type="module" src="/hrd2-assets/intake.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand"><span class="robot-icon" aria-hidden="true"></span> HR-D2</div>
+      <div id="connection" class="connection" role="status">Connecting…</div>
+    </div>
+  </header>
+  <main class="shell">
+    <div id="setup">
+      <div class="intro">
+        <h1>Practice interview</h1>
+        <p>Rehearse for a role and get feedback on your answers.</p>
+      </div>
+      <form id="intake">
+        <section class="card" aria-labelledby="about-heading">
+          <h2 id="about-heading">About you</h2>
+          <div class="field-grid">
+            <label><span>First name <span class="muted">(optional)</span></span>
+              <input id="name" maxlength="80" autocomplete="given-name" placeholder="First name">
+            </label>
+            <label><span>Target role <span class="muted">(optional)</span></span>
+              <input id="role" maxlength="120" placeholder="e.g. Nursing assistant">
+            </label>
+          </div>
+          <div class="resume-heading">
+            <label for="resume">Résumé <span class="muted">(optional)</span></label>
+            <button type="button" class="outlined compact" id="import-pdf">Import PDF</button>
+            <input id="pdf" type="file" accept=".pdf,application/pdf" hidden>
+          </div>
+          <textarea id="resume" maxlength="20000" rows="4" placeholder="Paste résumé text or import a PDF to preview and edit it."></textarea>
+          <p id="pdf-status" class="hint" role="status" hidden></p>
+        </section>
+        <section class="card" aria-labelledby="answers-heading">
+          <h2 id="answers-heading">Your answers</h2>
+          <label class="switch-row">
+            <span>Continue automatically<span class="hint">Use a pause in speech to finish each answer.</span></span>
+            <input type="checkbox" class="switch" id="auto-continue" role="switch" checked>
+          </label>
+          <div class="answer-option" id="silence-row">
+            <label for="silence">Pause length</label>
+            <div class="number-field"><input type="number" id="silence" min="0.5" max="15" step="any" value="1.6" inputmode="decimal" aria-describedby="silence-unit" required><span id="silence-unit">seconds</span></div>
+          </div>
+          <p class="hint answer-option" id="manual-hint" hidden>Tap <strong>Continue</strong> when you finish answering.</p>
+          <div class="microphone-row">
+            <div>
+              <strong>Microphone</strong>
+              <p class="hint" id="mic-status" role="status">Using the robot’s microphone.</p>
+            </div>
+            <button type="button" class="outlined" id="select-mic">Use phone mic</button>
+          </div>
+        </section>
+        <details class="card options">
+          <summary>Interview options</summary>
+          <div class="field-grid option-fields">
+            <label>Questions
+              <select id="count"><option>3</option><option selected>5</option><option>7</option></select>
+            </label>
+            <label>Tone
+              <select id="tone"><option value="warm">Warm</option><option value="neutral">Neutral</option><option value="formal">Formal</option></select>
+            </label>
+            <label>Follow-ups
+              <select id="followups"><option value="0">Off</option><option value="1" selected>1 per question</option><option value="2">2 per question</option></select>
+            </label>
+            <label>Strictness
+              <select id="strictness"><option value="gentle">Gentle</option><option value="balanced" selected>Balanced</option><option value="tough">Tough (most critical)</option></select>
+            </label>
+          </div>
+          <label class="switch-row">
+            <span>Enable reasoning<span class="hint">The robot thinks briefly before each reply. Often better follow-ups; replies take a few seconds longer.</span></span>
+            <input type="checkbox" class="switch" id="reasoning" role="switch">
+          </label>
+        </details>
+        <p id="start-error" class="error" role="alert" hidden></p>
+        <div class="form-footer">
+          <button type="submit" class="filled" id="start" disabled>Start interview</button>
+          <p class="hint">You can delete your session after reviewing your feedback.</p>
+        </div>
+      </form>
+    </div>
+    <section id="session" hidden>
+      <div class="intro"><h1>Interview</h1></div>
+      <div class="card current-question">
+        <p id="phase" class="phase" role="status">Preparing your interview…</p>
+        <p id="robot-line" class="line" hidden></p>
+        <p id="audio-status" class="hint" role="status" hidden></p>
+        <p id="session-error" class="error" role="alert" hidden></p>
+      </div>
+      <div class="actions session-actions">
+        <button type="button" id="finish" class="filled" hidden disabled>Continue</button>
+        <button type="button" id="reconnect-mic" class="outlined" hidden>Reconnect phone mic</button>
+        <button type="button" class="outlined" data-op="repeat">Repeat question</button>
+      </div>
+      <details class="card options" id="transcript" hidden>
+        <summary>Interview transcript</summary>
+        <div id="transcript-lines" class="transcript-lines"></div>
+      </details>
+      <details class="card options">
+        <summary>Interview controls</summary>
+        <div class="actions option-fields">
+          <button type="button" class="outlined" data-op="pause">Pause</button>
+          <button type="button" class="outlined" data-op="resume">Resume</button>
+          <button type="button" class="outlined" data-op="skip">Skip question</button>
+          <button type="button" class="outlined" data-op="end">End interview</button>
+          <button type="button" class="outlined" data-op="reset">Reset</button>
+        </div>
+      </details>
+    </section>
+    <section id="feedback" hidden>
+      <div class="intro"><h1>Your feedback</h1></div>
+      <div id="report" class="card"></div>
+      <p id="report-error" class="error" role="alert" hidden></p>
+      <div class="actions report-actions">
+        <button type="button" id="new-session" class="filled">New interview</button>
+        <button type="button" id="delete" class="outlined">Delete my session</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

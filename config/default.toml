@@ -1,0 +1,95 @@
+[interview]
+question_count = 5            # main questions (warm-up and "any questions for me?" not counted)
+focus = "mixed"               # behavioural | motivation | resume | mixed
+tone = "warm"                 # warm | neutral | formal
+followups_per_question = 1    # 0 turns follow-ups off
+warmup = true                 # "Tell me about yourself" first; not scored
+candidate_questions = true    # "Do you have any questions for me?" at the end; not scored
+role = ""                     # target role, e.g. "software engineering intern"; empty = generic
+reasoning = false
+strictness = "balanced"     # gentle | balanced | tough (the most critical)
+
+[followups]
+timeout_s = 10.0              # a follow-up decision slower than this falls back to "next question"
+reasoning_timeout_s = 40.0
+too_short_words = 25         # answers shorter than this get a "tell me more" follow-up
+
+[metrics]
+target_answer_s = [60.0, 120.0]
+fast_wpm = 170.0
+slow_wpm = 110.0
+max_fillers_per_min = 4.0
+long_thinking_s = 5.0
+filler_words = ["um", "uh", "erm", "er", "uhm", "hmm", "you know"]
+
+[paths]
+questions_dir = "content/questions"
+data_dir = "data"
+
+[brain]
+mac_enabled = true
+mac_url = "http://DG-Workstation.local:1234/v1"
+mac_model = "qwen/qwen4-35b-a3b"
+npu_enabled = true
+npu_url = "http://127.0.0.1:8081/v1"
+npu_model = "qwen3.5-4b"
+reasoning_effort = "none"
+reasoning_on_effort = "low"
+reasoning_extra_tokens = 4096
+temperature = 0.7
+top_p = 0.8
+top_k = 20
+presence_penalty = 0.5
+reasoning_temperature = 0.6
+reasoning_top_p = 0.95
+probe_timeout_s = 1.0
+probe_interval_s = 5.0
+tailor_timeout_s = 45.0
+report_timeout_s = 90.0
+
+[asr]
+mac_enabled = true
+mac_url = "http://DG-Workstation.local:8090"
+mac_timeout_s = 8.0
+local_model_dir = "models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+local_threads = 2
+
+[speech]
+input_device = ""
+input_gain_db = 0.0
+output_device = ""
+vad_model = "models/silero_vad_v5.onnx"
+vad_threshold = 0.5
+end_of_turn_s = 1.6
+no_speech_timeout_s = 12.0
+max_answer_s = 180.0
+tts_model = "models/kokoro-onnx/kokoro-v1.0.onnx"
+tts_voices = "models/kokoro-onnx/voices-v1.0.bin"
+tts_voice = "am_michael"
+tts_speed = 1.0
+tts_cache_dir = "data/tts-cache"
+pronunciations = [["HR-D2", "H R D 2"]]
+mac_voice_enabled = true
+mac_voice_url = "http://DG-Workstation.local:8091"
+mac_voice_first_audio_s = 2.5
+
+[robot]
+voice = "kokoro"
+ears = "mic"
+face = "pygame"
+body = "pca9685"
+brain = "auto"
+fullscreen = true
+api_enabled = true
+api_host = "0.0.0.0"
+api_port = 8000
+web_dir = "web"
+wifi_ssid = "HR-D2"
+wifi_password = ""
+site_url = ""
+
+[body]
+i2c_bus = 5
+address = 64
+frequency_hz = 50.0
+calibration = "config/robot.toml"

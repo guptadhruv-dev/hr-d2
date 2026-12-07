@@ -1,0 +1,14 @@
+[Unit]
+Description=HR-D2 NPU language model (RKLLM, OpenAI-compatible on 127.0.0.1:8081)
+After=hrd2-perf.service
+
+[Service]
+User=@USER@
+WorkingDirectory=@ROOT@
+ExecStart=@ROOT@/.venv/bin/python -m ibot.npu.server --model @ROOT@/models/rkllm/qwen3.5-4b_w8a8_rk3588.rkllm --name qwen3.5-4b
+Restart=on-failure
+RestartSec=5
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

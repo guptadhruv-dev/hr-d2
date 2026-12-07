@@ -1,0 +1,18 @@
+[Unit]
+Description=HR-D2 interview robot
+After=network-online.target sound.target hrd2-perf.service
+Wants=network-online.target
+
+[Service]
+User=@USER@
+SupplementaryGroups=video render input audio i2c
+WorkingDirectory=@ROOT@
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@ROOT@/.venv/bin/python -m ibot run
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

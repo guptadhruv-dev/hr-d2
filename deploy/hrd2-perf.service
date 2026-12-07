@@ -1,0 +1,10 @@
+[Unit]
+Description=HR-D2 pin CPU/NPU/GPU clocks at maximum
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hrd2-perf
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

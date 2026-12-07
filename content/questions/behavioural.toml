@@ -1,0 +1,57 @@
+focus = "behavioural"
+
+[[questions]]
+id = "teamwork-conflict"
+text = "Tell me about a time you disagreed with a teammate. How did you handle it?"
+
+[[questions]]
+id = "challenge-overcome"
+text = "Describe a challenging problem you faced on a project. What did you do to solve it?"
+
+[[questions]]
+id = "failure-learned"
+text = "Tell me about a time something you worked on didn't go as planned. What did you learn from it?"
+
+[[questions]]
+id = "deadline-pressure"
+text = "Describe a situation where you had a tight deadline. How did you manage your time?"
+
+[[questions]]
+id = "leadership-initiative"
+text = "Tell me about a time you took the lead on something without being asked."
+
+[[questions]]
+id = "feedback-received"
+text = "Describe a time you received critical feedback. How did you respond?"
+
+[[questions]]
+id = "learn-quickly"
+text = "Tell me about a time you had to learn something new very quickly."
+
+[[questions]]
+id = "difficult-person"
+text = "Describe a time you worked with someone who was difficult to work with. What did you do?"
+
+[[questions]]
+id = "priorities-juggle"
+text = "Tell me about a time you had several responsibilities competing for your time. How did you prioritise?"
+
+[[questions]]
+id = "persuade-others"
+text = "Describe a time you convinced others to adopt your idea or approach."
+
+[[questions]]
+id = "mistake-owned"
+text = "Tell me about a mistake you made. How did you handle it?"
+
+[[questions]]
+id = "improve-process"
+text = "Describe a time you noticed something could be done better and improved it."
+
+[[questions]]
+id = "ambiguity"
+text = "Tell me about a time you had to make progress without clear instructions."
+
+[[questions]]
+id = "customer-help"
+text = "Describe a time you went out of your way to help someone, such as a customer, classmate or colleague."

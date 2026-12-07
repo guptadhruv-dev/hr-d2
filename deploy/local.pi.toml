@@ -1,0 +1,19 @@
+[brain]
+mac_url = "http://@MAC_HOST@:1234/v1"
+
+[asr]
+mac_url = "http://@MAC_HOST@:8090"
+local_threads = 4
+
+[speech]
+input_device = "USB"
+output_device = "hdmi"
+tts_model = "models/kokoro-onnx/kokoro-v1.0.int8.onnx"
+mac_voice_url = "http://@MAC_HOST@:8091"
+
+[robot]
+fullscreen = true
+body = "pca9685"
+wifi_ssid = "HR-D2"
+wifi_password = "@WIFI_PASSWORD@"
+site_url = "http://10.42.0.1:8000"

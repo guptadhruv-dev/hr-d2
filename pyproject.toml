@@ -1,0 +1,56 @@
+[project]
+name = "ibot"
+version = "0.1.0"
+description = "Tabletop mock-interview robot"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+brain = ["httpx>=0.27"]
+speech = [
+    "numpy>=1.26",
+    "sherpa-onnx>=2.0",
+    "sounddevice>=0.5",
+    "kokoro-onnx>=0.6",
+    "soxr>=0.5",
+    "misaki>=0.9.4",
+    "num2words>=0.5",
+    "spacy>=3.8",
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
+face = ["pygame-ce>=2.5", "segno>=1.6"]
+body = ["smbus2>=0.5"]
+api = ["fastapi>=0.115", "uvicorn>=0.30", "websockets>=13"]
+robot = ["ibot[brain,speech,face,body,api]"]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[project.scripts]
+ibot = "ibot.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ibot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".archived", "pi-backup", ".build", ".agent"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/ibot/brain/prompts.py" = ["E501"]

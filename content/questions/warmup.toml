@@ -1,0 +1,13 @@
+focus = "warmup"
+
+[[questions]]
+id = "warmup-about-you"
+text = "To start, tell me a little about yourself."
+
+[[questions]]
+id = "warmup-walkthrough"
+text = "Could you walk me through your background, briefly?"
+
+[[questions]]
+id = "warmup-proud"
+text = "To get us started, what's something you've worked on recently that you're proud of?"

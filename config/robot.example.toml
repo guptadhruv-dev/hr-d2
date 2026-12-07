@@ -1,0 +1,37 @@
+calibrated = false
+
+[joints.torso]
+channel = 0
+min = 200
+center = 300
+max = 400
+
+[joints.neck]
+channel = 1
+min = 200
+center = 275
+max = 350
+
+[joints.right_shoulder]
+channel = 2
+min = 75
+center = 150
+max = 300
+
+[joints.left_shoulder]
+channel = 3
+min = 200
+center = 325
+max = 400
+
+[joints.left_elbow]
+channel = 14
+min = 275
+center = 300
+max = 325
+
+[joints.right_elbow]
+channel = 15
+min = 325
+center = 350
+max = 375
