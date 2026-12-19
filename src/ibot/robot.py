@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import random
 import socket
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ibot.analytics.report import Report
@@ -33,6 +35,11 @@ KEY_ACTIONS = {
 
 class Busy(RuntimeError):
     pass
+
+
+def safe_mode() -> bool:
+    path = os.environ.get("HRD2_SAFE_MODE", "")
+    return bool(path) and Path(path).exists()
 
 
 @dataclass
@@ -67,9 +74,16 @@ class Robot:
         self.mac_asr: Any = None
         self.mic: Any = None
         self.ears: Any = None
+        self.safe = False
 
     async def start(self) -> None:
         cfg = self.config
+        self.safe = safe_mode()
+        if self.safe:
+            log.warning(
+                "safe mode: the last starts did not stay up for 3 minutes, "
+                "so servos and camera are off for this run"
+            )
         rng = random.Random()
         self.store = SessionStore(cfg.paths.data_dir)
         self.brain = Brain(make_clients(cfg.brain))
@@ -95,6 +109,7 @@ class Robot:
         await self._start_voice()
         await self._start_ears()
         self._start_face()
+        self._start_vision()
         self._start_body()
         if cfg.robot.api_enabled:
             await self._start_api()
@@ -113,9 +128,19 @@ class Robot:
         from ibot.speech.voice import KokoroSynth, MacSynth, Voice
 
         speech = self.config.speech
-        speaker = Speaker(speech.output_device)
-        synth = await asyncio.to_thread(KokoroSynth, speech)
+        synth = None
+        if speech.tts_model.exists() and speech.tts_voices.exists():
+            synth = await asyncio.to_thread(KokoroSynth, speech)
+        else:
+            log.warning("no Kokoro at %s; the voice needs the Mac", speech.tts_model)
         mac = MacSynth(speech) if speech.mac_voice_enabled else None
+        if synth is None and mac is None:
+            from ibot.sim.console import ConsoleVoice
+
+            log.error("no voice: Kokoro is not installed and the Mac voice is off; printing lines")
+            ConsoleVoice(bus)
+            return
+        speaker = Speaker(speech.output_device)
         self.voice = Voice(bus, speech, speaker, synth, mac)
         self._async_closers.append(self.voice.close)
         self._closers.append(speaker.close)
@@ -139,7 +164,8 @@ class Robot:
         local = None
         if asr.local_model_dir.exists():
             local = LocalParakeet(asr.local_model_dir, asr.local_threads)
-            threading.Thread(target=local.warm, name="parakeet-warm", daemon=True).start()
+            if self.mac_asr is None:
+                threading.Thread(target=local.warm, name="parakeet-warm", daemon=True).start()
         else:
             log.warning("no local Parakeet at %s; transcripts need the Mac", asr.local_model_dir)
         mic = self._microphone
@@ -158,7 +184,9 @@ class Robot:
         self.mic = mic
         if mic is not None:
             self._closers.append(mic.stop)
-        self.ears = MicEars(bus, speech, mic, AccurateTranscriber(self.mac_asr, local))
+        self.ears = MicEars(
+            bus, speech, mic, AccurateTranscriber(self.mac_asr, local, asr.mac_wait_s)
+        )
         if self._microphone is not None:
             self._microphone.start()
 
@@ -169,10 +197,24 @@ class Robot:
             if client.name == "mac":
                 client.on_result = self.face.set_mac_brain
 
+    def _start_vision(self) -> None:
+        if not self.config.vision.enabled or self.safe:
+            return
+        from ibot.vision.watcher import Watcher
+
+        watcher = Watcher(
+            self.app.bus, self.config.vision, self.config.paths.data_dir / "vision-running"
+        )
+        if watcher.start():
+            self._closers.append(watcher.close)
+
     def _start_body(self) -> None:
         from ibot.body.body import make_body
 
-        body = make_body(self.app.bus, self.config.robot.body, self.config.body)
+        kind = (
+            "sim" if self.safe and self.config.robot.body == "pca9685" else self.config.robot.body
+        )
+        body = make_body(self.app.bus, kind, self.config.body)
         if body is not None:
             self._closers.append(body.close)
 
@@ -256,6 +298,9 @@ class Robot:
                 last = status
             if self.face is not None:
                 self.face.set_mac_brain(mac_brain)
+            if self.status.phase not in (Phase.IDLE, Phase.DONE):
+                for client in self.brain.clients:
+                    await client.keep_warm()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self.stopped.wait(), 10)
 

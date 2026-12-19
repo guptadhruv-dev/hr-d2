@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import replace
 
 from ibot.config import InterviewSettings
@@ -37,13 +38,27 @@ _ACTIVE = (Phase.GREETING, Phase.ASKING, Phase.LISTENING, Phase.ACKNOWLEDGING, P
 
 
 _HISTORY_TURNS = 60
-_RECENT_LINES = 4
-_MAX_RELISTENS = 2
+_RECENT_LINES = 6
+_MAX_RELISTENS = 5
+_ACK_CHANCE = 0.7
+_ACK_MIN_WORDS = 4
+_BRIDGE_CHANCE = 0.5
+_MAX_SWITCHES = 4
+_REQUEST_WORDS = 25
+_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+
+
+def _without_questions(text: str | None) -> str | None:
+    if not text:
+        return text
+    kept = [s for s in _SENTENCES.split(text) if s.strip() and not s.rstrip().endswith("?")]
+    return " ".join(kept) or None
 
 
 class InterviewEngine:
-    def __init__(self, rng: random.Random | None = None) -> None:
+    def __init__(self, rng: random.Random | None = None, *, quick_ack: bool = False) -> None:
         self._rng = rng or random.Random()
+        self._quick_ack = quick_ack
         self._phase = Phase.IDLE
         self._utterances = 0
         self._requests = 0
@@ -102,7 +117,13 @@ class InterviewEngine:
         self._pending_request: int | None = None
         self._label_targets: dict[int, int] = {}
         self._relistens = 0
+        self._acked = ""
         self._spoken_reactions: list[str] = []
+        self._focus = ""
+        self._focus_kind = ""
+        self._focus_next = ""
+        self._switches = 0
+        self._ai_questions = 0
         self._paused_from: Phase | None = None
         self._closing_spoken = False
         self._report_requested = False
@@ -126,7 +147,7 @@ class InterviewEngine:
         self._plan = plan
         self._enter(Phase.GREETING, out)
         out += [SetExpression("happy"), Gesture("wave")]
-        self._say(out, self._lines.pick("intro"))
+        self._say(out, self._lines.intro(self._profile.name))
 
     def _on_speech_done(self, out: list[Message]) -> None:
         match self._phase:
@@ -146,13 +167,17 @@ class InterviewEngine:
     def _question(self) -> Question:
         return self._plan.questions[self._index]
 
-    def _ask(self, index: int, out: list[Message], preface: Line | None = None) -> None:
+    def _ask(
+        self, index: int, out: list[Message], preface: Line | None = None, *, bridge: bool = True
+    ) -> None:
         self._pending_request = None
         if index >= len(self._plan.questions):
             if preface:
                 self._say(out, preface, wait=False)
             self._close(out)
             return
+        if self._focus and self._focus_next:
+            self._replace(index, self._focus_next)
         self._index = index
         q = self._question
         self._prompt = q.text
@@ -161,11 +186,34 @@ class InterviewEngine:
         self._followups_used = 0
         self._relistens = 0
         self._nudged = False
-        if preface is None and index > 0 and q.kind is QuestionKind.MAIN:
-            preface = self._lines.pick("transition")
-        if preface:
-            self._say(out, preface, wait=False)
+        bridged = None
+        if bridge and index > 0 and q.kind is QuestionKind.MAIN:
+            scripted = preface is not None and preface.id.startswith(("move_on", "resume"))
+            if preface is None or (not scripted and self._rng.random() < _BRIDGE_CHANCE):
+                bridged = self._lines.pick("transition")
+        for line in (preface, bridged):
+            if line:
+                self._say(out, line, wait=False)
+        out.append(Gesture("ask"))
         self._ask_prompt(out)
+
+    def _replace(self, index: int, text: str) -> None:
+        current = self._plan.questions[index]
+        if current.kind is QuestionKind.CANDIDATE:
+            return
+        self._ai_questions += 1
+        question = Question(
+            id=f"ai{self._ai_questions}",
+            text=text,
+            focus=self._focus,
+            kind=QuestionKind.MAIN,
+            scored=self._focus_kind == "behavioural",
+        )
+        questions = self._plan.questions
+        self._plan = replace(
+            self._plan, questions=(*questions[:index], question, *questions[index + 1 :])
+        )
+        self._focus_next = ""
 
     def _ask_prompt(self, out: list[Message]) -> None:
         self._enter(Phase.ASKING, out)
@@ -182,6 +230,7 @@ class InterviewEngine:
         self._enter(Phase.ACKNOWLEDGING, out)
         assert self._settings is not None
         out += [Gesture("nod"), SetExpression("thinking")]
+        self._acked = self._maybe_ack(answer, out)
         allow = (
             q.kind is QuestionKind.MAIN
             and self._followups_used < self._settings.followups_per_question
@@ -203,30 +252,66 @@ class InterviewEngine:
                 history=history,
                 name=self._profile.name,
                 recent_lines=tuple(self._spoken_reactions[-_RECENT_LINES:]),
+                ack=self._acked,
+                focus=self._focus,
+                focus_kind=self._focus_kind,
+                allow_switch=q.kind is not QuestionKind.CANDIDATE
+                and self._switches < _MAX_SWITCHES,
             )
         )
         self._pending_request = self._requests
 
+    def _maybe_ack(self, answer: Answer, out: list[Message]) -> str:
+        text = answer.text.strip()
+        if (
+            not self._quick_ack
+            or len(text.split()) < _ACK_MIN_WORDS
+            or text.endswith("?")
+            or self._rng.random() >= _ACK_CHANCE
+        ):
+            return ""
+        line = self._lines.pick("quick_ack")
+        self._say(out, line, wait=False)
+        return line.text
+
     def _on_followup_decided(self, ev: FollowUpDecided, out: list[Message]) -> None:
         turn_index = self._label_targets.pop(ev.request_id, None)
+        fresh = self._phase is Phase.ACKNOWLEDGING and ev.request_id == self._pending_request
+        if not fresh:
+            ev = replace(ev, end=False, switch=False)
+        elif ev.switch and (
+            self._switches >= _MAX_SWITCHES or self._question.kind is QuestionKind.CANDIDATE
+        ):
+            ev = replace(ev, switch=False, reaction=None)
+        steer = ev.end or ev.switch
+        if steer:
+            ev = replace(ev, relisten=False)
         relisten = (
             ev.relisten
-            and self._phase is Phase.ACKNOWLEDGING
-            and ev.request_id == self._pending_request
+            and fresh
             and self._relistens < _MAX_RELISTENS
             and turn_index == len(self._turns) - 1
         )
-        if relisten:
+        keep = relisten and self._question.kind is QuestionKind.CANDIDATE
+        latest = turn_index is not None and turn_index == len(self._turns) - 1
+        if (relisten and not keep) or (steer and latest and self._only_a_request(turn_index)):
             self._turns.pop()
-        elif ev.relisten:
-            ev = replace(ev, relisten=False)
-        if not relisten and turn_index is not None and turn_index < len(self._turns):
-            self._turns[turn_index] = replace(self._turns[turn_index], label=ev.label)
-        if self._phase is Phase.ACKNOWLEDGING and ev.request_id == self._pending_request:
+        elif ev.relisten and not relisten:
+            ev = replace(ev, relisten=False, reaction=_without_questions(ev.reaction))
+        if (keep or not relisten) and turn_index is not None and turn_index < len(self._turns):
+            turn = self._turns[turn_index]
+            self._turns[turn_index] = replace(
+                turn, label=ev.label if turn.question.scored else None
+            )
+        if fresh:
             self._pending_request = None
             self._advance(ev, out)
         elif self._phase is Phase.CLOSING:
             self._maybe_build_report(out)
+
+    def _only_a_request(self, turn_index: int) -> bool:
+        answer = self._turns[turn_index].answer
+        return answer is None or len(answer.text.split()) <= _REQUEST_WORDS
 
     def _advance(self, followup: FollowUpDecided, out: list[Message]) -> None:
         if followup.mood:
@@ -234,6 +319,22 @@ class InterviewEngine:
         reaction = Line("", followup.reaction) if followup.reaction else None
         if reaction is not None:
             self._spoken_reactions.append(reaction.text)
+        if followup.end:
+            self._say(out, reaction or self._lines.pick("end_early"), wait=False)
+            self._close(out)
+            return
+        if followup.switch:
+            self._switches += 1
+            self._focus = followup.focus
+            self._focus_kind = followup.focus_kind if followup.focus else ""
+            self._focus_next = followup.next_question if followup.focus else ""
+            if followup.focus:
+                self._ask(self._index, out, preface=reaction, bridge=False)
+            else:
+                self._ask(self._index + 1, out, preface=reaction)
+            return
+        if self._focus and followup.next_question:
+            self._focus_next = followup.next_question
         if followup.relisten:
             self._relistens += 1
             self._nudged = False
@@ -255,8 +356,8 @@ class InterviewEngine:
                 self._say(out, reaction, wait=False)
             self._ask_prompt(out)
         else:
-            if reaction is None:
-                kind = self._question.kind
+            kind = self._question.kind
+            if reaction is None and (kind is QuestionKind.CANDIDATE or not self._acked):
                 reaction = self._lines.pick(
                     "candidate_ack" if kind is QuestionKind.CANDIDATE else "ack"
                 )
@@ -328,7 +429,7 @@ class InterviewEngine:
     def _close(self, out: list[Message]) -> None:
         self._pending_request = None
         self._enter(Phase.CLOSING, out)
-        out.append(SetExpression("thinking"))
+        out += [SetExpression("thinking"), Gesture("wave")]
         self._say(out, self._lines.pick("closing"))
         self._maybe_build_report(out)
 

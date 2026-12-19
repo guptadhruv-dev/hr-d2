@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import logging.handlers
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,8 @@ from ibot.engine.lines import all_lines
 from ibot.models import CandidateProfile
 from ibot.sim.console import HELP, ConsoleEars, ConsoleVoice, format_report
 from ibot.store import SessionStore
+
+LOG_FORMAT = "%(asctime)s %(levelname)-5s %(name)s: %(message)s"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,11 +60,16 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--resume", type=Path, help="plain-text résumé for the auto-started session")
 
     args = parser.parse_args(argv)
+    console = logging.StreamHandler()
+    console.setLevel(logging.DEBUG if args.verbose else logging.WARNING)
     logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.WARNING,
-        format="%(asctime)s %(levelname)-5s %(name)s: %(message)s",
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format=LOG_FORMAT,
         datefmt="%H:%M:%S",
+        handlers=[console],
     )
+    if not args.verbose:
+        logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if args.command == "lines":
         for line in all_lines():
@@ -131,7 +139,7 @@ def _run(args: argparse.Namespace) -> int:
     robot: dict[str, Any] = {}
     overrides: dict[str, Any] = {"robot": robot}
     if args.mac_local:
-        overrides["brain"] = {"mac_url": "http://127.0.0.1:1234/v1"}
+        overrides["brain"] = {"mac_url": "http://127.0.0.1:11435/v1"}
         overrides["asr"] = {"mac_url": "http://127.0.0.1:8090"}
         overrides["speech"] = {"mac_voice_url": "http://127.0.0.1:8091"}
     if args.windowed:
@@ -151,6 +159,7 @@ def _run(args: argparse.Namespace) -> int:
     except ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
+    _log_to_file(config.paths.data_dir / "logs" / "hrd2.log")
     settings = {
         k: v
         for k, v in {
@@ -169,6 +178,20 @@ def _run(args: argparse.Namespace) -> int:
         settings=settings,
         profile=CandidateProfile(resume_text=resume),
     )
+
+
+def _log_to_file(path: Path) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.handlers.RotatingFileHandler(
+            path, maxBytes=2_000_000, backupCount=3, encoding="utf-8"
+        )
+    except OSError as e:
+        logging.getLogger(__name__).warning("no log file at %s: %s", path, e)
+        return
+    handler.setLevel(logging.INFO)
+    handler.setFormatter(logging.Formatter(LOG_FORMAT, "%Y-%m-%d %H:%M:%S"))
+    logging.getLogger().addHandler(handler)
 
 
 if __name__ == "__main__":

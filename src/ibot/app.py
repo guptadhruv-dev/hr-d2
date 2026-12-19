@@ -44,7 +44,7 @@ class Interviewer:
         self._store = store
         self._tailor = tailor
         self._writer = writer
-        self.engine = InterviewEngine(self._rng)
+        self.engine = InterviewEngine(self._rng, quick_ack=config.speech.quick_ack)
         self._started = False
 
     async def start(self) -> None:

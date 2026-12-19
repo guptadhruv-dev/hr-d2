@@ -11,7 +11,9 @@ steps (run on the Pi, from ~/hrd2, in this order):
   models       speech models (--group pi) and PDF import assets
   npu          RKLLM runtime + Qwen3.5-4B .rkllm (5.6 GB)
   groups       add this user to video/render/input/audio/i2c; udev rule for /dev/i2c-*
-  services     install hrd2, hrd2-npu, hrd2-perf systemd units (enabled, not started)
+  services     install hrd2, hrd2-npu, hrd2-perf systemd units and the boot guard (enabled, not started)
+  desktop-face run the face in the desktop (X11) instead of kmsdrm; stops PulseAudio holding the audio devices
+  safeguards   commit the disk every 5 s (not 600) so logs and deploys survive power cuts
   console-boot boot to the console (multi-user.target); undo: sudo systemctl set-default graphical.target
   all          packages python models npu groups services
 USAGE
@@ -93,9 +95,27 @@ step_services() {
       | sudo tee "/etc/systemd/system/$unit.service" >/dev/null
   done
   sudo install -m 0755 deploy/perf.sh /usr/local/bin/hrd2-perf
+  sudo install -m 0755 deploy/boot-guard.sh /usr/local/bin/hrd2-boot-guard
   sudo systemctl daemon-reload
-  sudo systemctl enable hrd2-perf.service hrd2-npu.service hrd2.service
-  echo "enabled; start with: sudo systemctl start hrd2-perf hrd2-npu hrd2"
+  sudo systemctl enable hrd2.service
+  echo "hrd2 enabled; start with: sudo systemctl start hrd2"
+  echo "hrd2-npu and hrd2-perf are installed but off: enable them only on a wall supply (perf pins every clock at maximum)"
+}
+
+step_desktop_face() {
+  sudo mkdir -p /etc/systemd/system/hrd2.service.d
+  sed -e "s|@HOME@|$HOME|g" deploy/hrd2-x11.conf | sudo tee /etc/systemd/system/hrd2.service.d/x11.conf >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl set-default graphical.target
+  mkdir -p "$HOME/.config/pulse" && echo "autospawn = no" >"$HOME/.config/pulse/client.conf"
+  XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user mask --now pulseaudio.socket pulseaudio.service || true
+  echo "face runs on the desktop's display :0 from the next start of hrd2"
+}
+
+step_safeguards() {
+  sudo sed -i -E 's/commit=[0-9]+/commit=5/' /etc/fstab
+  sudo mount -o remount,commit=5 /
+  findmnt -no OPTIONS /
 }
 
 step_console_boot() {
@@ -113,6 +133,8 @@ for step in "$@"; do
     npu) step_npu ;;
     groups) step_groups ;;
     services) step_services ;;
+    desktop-face) step_desktop_face ;;
+    safeguards) step_safeguards ;;
     console-boot) step_console_boot ;;
     all) step_packages; step_python; step_models; step_npu; step_groups; step_services ;;
     *) usage ;;

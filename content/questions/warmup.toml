@@ -2,11 +2,11 @@ focus = "warmup"
 
 [[questions]]
 id = "warmup-about-you"
-text = "To start, tell me a little about yourself."
+text = "So, to start, tell me a little about yourself."
 
 [[questions]]
 id = "warmup-walkthrough"
-text = "Could you walk me through your background, briefly?"
+text = "Why don't you start by walking me through your background?"
 
 [[questions]]
 id = "warmup-proud"

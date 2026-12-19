@@ -3,6 +3,7 @@ import unittest
 from helpers import CONFIG, GOOD_ANSWER, EngineDriver, settings
 
 from ibot.analytics.report import build_report
+from ibot.engine.machine import _MAX_RELISTENS
 from ibot.messages import (
     BuildReport,
     DecideFollowUp,
@@ -169,7 +170,10 @@ class Turns(unittest.TestCase):
         self.d.finish_speech()
         before = len(self.d.said())
         self.d.decide(req.request_id)
-        self.assertEqual(len(self.d.said()) - before, 2)
+        said = self.d.said()[before:]
+        self.assertIn(len(said), (2, 3))
+        self.assertIn(said[0], ("Okay, thanks.", "Alright, thank you.", "Okay, got it."))
+        self.assertTrue(said[-1].endswith((".", "?")))
 
     def test_late_decision_for_old_request_is_ignored(self) -> None:
         req = next(m for m in self.d.send(answer()) if isinstance(m, DecideFollowUp))
@@ -248,6 +252,48 @@ class Closing(unittest.TestCase):
         self.assertIs(d.engine.phase, Phase.CLOSING)
         d.send(ReportReady("s1", build_report(build.transcript, CONFIG.metrics)))
         self.assertIs(d.engine.phase, Phase.DONE)
+
+    def _at_candidate_question(self) -> EngineDriver:
+        d = EngineDriver()
+        d.start(warmup=False, question_count=1, candidate_questions=True, followups_per_question=0)
+        d.finish_speech()
+        d.finish_speech()
+        req = next(m for m in d.send(answer()) if isinstance(m, DecideFollowUp))
+        d.decide(req.request_id)
+        d.finish_speech()
+        self.assertIs(d.engine.phase, Phase.LISTENING)
+        self.assertEqual(d.said()[-1], "Before we wrap up, do you have any questions for me?")
+        return d
+
+    def _candidate_says(self, d: EngineDriver, reaction: str, relisten: bool) -> None:
+        req = next(m for m in d.send(answer("How are you?")) if isinstance(m, DecideFollowUp))
+        d.send(
+            FollowUpDecided(req.request_id, AnswerLabel.GOOD, reaction=reaction, relisten=relisten)
+        )
+
+    def test_candidate_question_is_answered_then_robot_listens_again(self) -> None:
+        d = self._at_candidate_question()
+        reply = "I'm doing well, thanks for asking. Anything else you'd like to ask me?"
+        self._candidate_says(d, reply, relisten=True)
+        self.assertEqual(d.said()[-1], reply)
+        d.finish_speech()
+        self.assertIs(d.engine.phase, Phase.LISTENING)
+        self._candidate_says(d, "Thanks, it was good talking with you.", relisten=False)
+        self.assertIs(d.engine.phase, Phase.CLOSING)
+        self.assertIn("Thanks, it was good talking with you.", d.said())
+        kinds = [t.question.kind for t in d.engine.transcript().turns]
+        self.assertEqual(kinds.count(QuestionKind.CANDIDATE), 2)
+
+    def test_candidate_questions_stop_after_the_cap_without_a_dangling_question(self) -> None:
+        d = self._at_candidate_question()
+        reply = "Good question. Anything else you'd like to ask me?"
+        for _ in range(_MAX_RELISTENS):
+            self._candidate_says(d, reply, relisten=True)
+            d.finish_speech()
+        self._candidate_says(d, reply, relisten=True)
+        self.assertIs(d.engine.phase, Phase.CLOSING)
+        self.assertIn("Good question.", d.said())
+        self.assertFalse(any(line.endswith("?") for line in d.said()[-2:]))
 
     def test_report_waits_for_outstanding_verdict(self) -> None:
         d = EngineDriver()

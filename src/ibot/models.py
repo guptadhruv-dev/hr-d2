@@ -26,6 +26,7 @@ class Question:
     text: str
     focus: str
     kind: QuestionKind = QuestionKind.MAIN
+    scored: bool = True
 
 
 @dataclass(frozen=True, slots=True)

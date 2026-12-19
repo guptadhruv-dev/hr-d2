@@ -21,8 +21,9 @@ speech = [
 ]
 face = ["pygame-ce>=2.5", "segno>=1.6"]
 body = ["smbus2>=0.5"]
+vision = ["opencv-python-headless>=4.10"]
 api = ["fastapi>=0.115", "uvicorn>=0.30", "websockets>=13"]
-robot = ["ibot[brain,speech,face,body,api]"]
+robot = ["ibot[brain,speech,face,body,api,vision]"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
 
 [project.scripts]

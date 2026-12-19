@@ -99,6 +99,7 @@ MOODS = {
 }
 
 THINK_LOOKS = ((-0.6, -0.6), (0.55, -0.55), (-0.45, 0.2), (0.05, -0.7), (0.5, 0.15))
+ASIDE_S = (0.8, 1.3)
 
 
 class Reaction(NamedTuple):
@@ -150,6 +151,7 @@ class Anim:
     think_at: float = 0.0
     think_x: float = -0.6
     think_y: float = -0.6
+    think_until: float = -10.0
     micro_x: float = 0.0
     micro_y: float = 0.0
     next_micro: float = 0.0
@@ -288,6 +290,7 @@ class FaceAnimator:
             options = [p for p in THINK_LOOKS if p != (a.think_x, a.think_y)]
             a.think_x, a.think_y = self._rng.choice(options)
             a.think_at = now + self._rng.uniform(1.2, 2.8)
+            a.think_until = now + self._rng.uniform(*ASIDE_S)
             if self._rng.random() < 0.35:
                 a.blink_at = now
         side = 1.0 if a.think_x > 0 else -1.0
@@ -321,7 +324,7 @@ class FaceAnimator:
         elif now - a.quiet_at > 1.2 and self._rng.random() < 0.5:
             a.avert_x = self._rng.choice((-1, 1)) * self._rng.uniform(0.25, 0.4)
             a.avert_y = self._rng.uniform(-0.2, -0.05)
-            a.avert_until = now + self._rng.uniform(0.7, 1.3)
+            a.avert_until = now + self._rng.uniform(*ASIDE_S)
 
     def _listen(self, state: FaceState, now: float) -> None:
         a = self.a
@@ -365,10 +368,13 @@ class FaceAnimator:
         elif a.reaction == "scan":
             a.target_gx = 0.7 * math.sin(since / 2.4 * 2 * math.pi)
             a.target_gy = 0.0
-        elif now < a.look_until:
-            a.target_gx, a.target_gy = a.look_x, a.look_y
         elif now < a.avert_until:
             a.target_gx, a.target_gy = a.avert_x, a.avert_y
+        elif base == "thinking" and not a.mood and now < a.think_until:
+            a.target_gx = a.think_x + 0.06 * math.sin(now * 0.9)
+            a.target_gy = a.think_y
+        elif now < a.look_until:
+            a.target_gx, a.target_gy = a.look_x, a.look_y
         elif base == "standby":
             a.target_gx, a.target_gy = 0.0, 0.3
         elif base == "thinking" and not a.mood:

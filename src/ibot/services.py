@@ -10,7 +10,7 @@ from typing import Any, Protocol
 from ibot.analytics.report import Report, build_report
 from ibot.bus import Bus
 from ibot.config import FollowUpConfig, MetricsConfig
-from ibot.engine.followups import judge_answer
+from ibot.engine.followups import judge_answer, wants_to_end
 from ibot.engine.lines import Lines
 from ibot.engine.machine import InterviewEngine
 from ibot.engine.planner import build_plan
@@ -86,8 +86,10 @@ class RuleBasedFollowUps:
         self._rng = rng
 
     async def decide(self, req: DecideFollowUp) -> FollowUpDecided:
+        if wants_to_end(req.answer.text):
+            return FollowUpDecided(req.request_id, None, end=True)
         label = judge_answer(req.answer.text, too_short_words=self._cfg.too_short_words)
-        if not req.allow_followup or label is AnswerLabel.GOOD:
+        if not req.allow_followup or label is AnswerLabel.GOOD or not req.question.scored:
             return FollowUpDecided(req.request_id, label)
         line = Lines(req.settings.tone, self._rng).followup(label)
         return FollowUpDecided(req.request_id, label, line.text, line.id)

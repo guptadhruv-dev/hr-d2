@@ -10,7 +10,13 @@ import pytest
 from helpers import CONFIG, settings
 
 from ibot.bus import Bus
-from ibot.messages import AnswerCaptureChanged, Listen, StopListening, UserTurnEnded
+from ibot.messages import (
+    AnswerCaptureChanged,
+    Listen,
+    NoResponse,
+    StopListening,
+    UserTurnEnded,
+)
 from ibot.speech.ears import MicEars, PhoneAudio
 
 
@@ -85,6 +91,32 @@ async def test_robot_answer_uses_session_pause_length(monkeypatch):
         for level in [1] * 10 + [0] * 20:
             mic.frames.put(np.full(512, level, dtype=np.float32))
         assert (await asyncio.wait_for(ended, 1)).answer.text == "My test answer."
+    finally:
+        ears.close()
+        await bus.close()
+
+
+@pytest.mark.asyncio
+async def test_a_turn_never_outlasts_its_ceiling(monkeypatch):
+    monkeypatch.setattr("ibot.speech.ears.make_vad", lambda *_: Vad())
+    bus = Bus()
+    ears = MicEars(bus, CONFIG.speech, None, Transcriber())
+    ears._timing = replace(ears._timing, max_turn_s=0.4)
+    manual = settings(audio_source="phone", auto_continue=False)
+    try:
+        started = bus.expect(AnswerCaptureChanged, lambda event: event.active)
+        ended = bus.expect(UserTurnEnded)
+        bus.publish(Listen("q", "web-session", manual))
+        turn = await asyncio.wait_for(started, 1)
+        decoder = PhoneAudio(16_000)
+        for level in [1024] * 10 + [0] * 10:
+            frame = np.full(512, level, dtype="<i2").tobytes()
+            ears.feed_phone("web-session", turn.turn_id, frame, decoder)
+        assert (await asyncio.wait_for(ended, 2)).answer.text == "My test answer."
+
+        silent = bus.expect(NoResponse)
+        bus.publish(Listen("q2", "web-session", manual))
+        await asyncio.wait_for(silent, 2)
     finally:
         ears.close()
         await bus.close()

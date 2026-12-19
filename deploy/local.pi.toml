@@ -1,5 +1,5 @@
 [brain]
-mac_url = "http://@MAC_HOST@:1234/v1"
+mac_url = "http://@MAC_HOST@:11435/v1"
 
 [asr]
 mac_url = "http://@MAC_HOST@:8090"

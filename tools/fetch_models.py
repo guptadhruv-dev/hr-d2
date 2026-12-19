@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ASR = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
 KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
 QWEN_NPU = "https://huggingface.co/Qengineering/Qwen3.5-4B-rk3588/resolve/main"
+OPENCV_ZOO = "https://github.com/opencv/opencv_zoo/raw/main/models"
 RKLLM = "https://raw.githubusercontent.com/airockchip/rknn-llm/release-v1.3.1/rkllm-runtime/Linux/librkllm_api"
 
 
@@ -26,6 +27,12 @@ class Model:
 
 MODELS = (
     Model("vad", f"{ASR}/silero_vad_v5.onnx", "silero_vad_v5.onnx", ("pi", "mac")),
+    Model(
+        "faces",
+        f"{OPENCV_ZOO}/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+        "face_detection_yunet_2023mar.onnx",
+        ("pi", "mac"),
+    ),
     Model(
         "parakeet",
         f"{ASR}/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",

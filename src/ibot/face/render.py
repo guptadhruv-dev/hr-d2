@@ -57,6 +57,8 @@ PILL = (20, 34, 50)
 PILL_EDGE = (62, 110, 140)
 BULB = (255, 210, 96)
 
+PERSON_FRESH_S = 0.6
+
 KEYS = {
     "space": "start",
     "return": "start",
@@ -140,7 +142,10 @@ class FaceWindow:
                 for event in pygame.event.get():
                     self._event(event, on_key, now)
                 dt, last = min(0.1, now - last), now
-                self.draw(self._model.snapshot(), now, dt)
+                state = self._model.snapshot()
+                if now - state.person_at < PERSON_FRESH_S:
+                    self._animator.look_at(state.head_x - state.person_x, 0.3 * state.person_y, now)
+                self.draw(state, now, dt)
                 self._present()
                 if self._window is not None:
                     self._window.flip()
@@ -595,7 +600,7 @@ class FaceWindow:
                 label = f"{label.removesuffix(data).rstrip()}\n{address}"
             self._wrapped(label, 16, TEXT, x + size + 16, y + 8, label_width, 4)
             y += size + 4
-        self._text("Space to start", 17, ACCENT, (x, PANEL_BOTTOM - 12), anchor="bottomleft")
+        self._text("Start from your phone", 17, ACCENT, (x, PANEL_BOTTOM - 12), anchor="bottomleft")
 
     def _draw_report(self, state: FaceState) -> None:
         report = state.report
@@ -628,7 +633,7 @@ class FaceWindow:
                 y = self._wrapped(item, 16, TEXT, x + 18, y, width - 18, lines) + 4
             y += 12
         self._text(
-            "Full report on phone · Space to start again",
+            "Full report and a new interview on your phone",
             15,
             MUTED,
             (x, PANEL_BOTTOM - 14),

@@ -91,16 +91,21 @@ async def test_reasoning_switch_sets_effort_and_token_budget() -> None:
         "mac",
         "http://fake/v1",
         "m",
-        reasoning_effort="none",
+        reasoning_effort="off",
         reasoning_on_effort="low",
         reasoning_extra_tokens=1000,
+        temperature=0.7,
+        top_p=0.8,
+        reasoning_temperature=1.0,
+        reasoning_top_p=0.95,
         transport=httpx.MockTransport(handler),
     )
     await client.complete_json([], max_tokens=100, timeout=1, schema={})
     await client.complete_json([], max_tokens=100, timeout=1, schema={}, reasoning=True)
     await client.aclose()
-    assert [b["reasoning_effort"] for b in bodies] == ["none", "low"]
+    assert [b["reasoning_effort"] for b in bodies] == ["off", "low"]
     assert [b["max_tokens"] for b in bodies] == [100, 1100]
+    assert [(b["temperature"], b["top_p"]) for b in bodies] == [(0.7, 0.8), (1.0, 0.95)]
 
 
 @pytest.mark.asyncio
@@ -195,3 +200,33 @@ def test_mood_is_passed_through_and_unknown_moods_dropped() -> None:
     assert _decide(reply, allow=False).mood == "skeptical"
     assert _decide(reply, allow=True).mood == "skeptical"
     assert _decide({**reply, "mood": "furious"}, allow=False).mood is None
+
+
+def test_a_bare_mood_or_label_word_is_never_spoken() -> None:
+    reply = {
+        "relisten": False,
+        "label": "good",
+        "reaction": "neutral",
+        "followup": "",
+        "mood": "neutral",
+    }
+    assert _decide(reply, allow=False).reaction is None
+    assert _decide({**reply, "reaction": "Good."}, allow=False).reaction is None
+    assert _decide({**reply, "reaction": "Fair enough."}, allow=False).reaction == "Fair enough."
+
+
+def test_candidate_prompt_names_the_reply_field_and_allows_more_questions() -> None:
+    from ibot.brain.prompts import followup_messages
+
+    messages = followup_messages(
+        "Before we wrap up, do you have any questions for me?",
+        "Before we wrap up, do you have any questions for me?",
+        "How are you?",
+        "",
+        "formal",
+        False,
+        "candidate",
+    )
+    text = "\n".join(m["content"] for m in messages)
+    assert 'reply in "reaction"' in text
+    assert '"relisten" to true' in text

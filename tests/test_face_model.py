@@ -8,6 +8,7 @@ from ibot.face.model import FaceModel
 from ibot.messages import (
     Gesture,
     Listen,
+    PersonSeen,
     Phase,
     PhaseChanged,
     Say,
@@ -50,6 +51,10 @@ def test_face_model_tracks_captions_and_listening() -> None:
         await bus.drain()
         s = model.snapshot()
         assert not s.listening and s.nod_at == 42.0 and s.robot_caption == ""
+        bus.publish(PersonSeen(-0.6, 0.1, 0.2))
+        await bus.drain()
+        s = model.snapshot()
+        assert s.person_x == -0.6 and s.person_y == 0.1 and s.person_at == 42.0
         bus.publish(ShowMood("skeptical"))
         await bus.drain()
         assert model.snapshot().mood == "skeptical" and model.snapshot().mood_at == 42.0
@@ -91,6 +96,41 @@ def test_face_learns_the_voice_speed_and_who_is_talking() -> None:
         bus.publish(UserTurnEnded(Answer("Done.", 1.0, 2.0)))
         await bus.drain()
         assert not model.snapshot().user_talking
+        await bus.close()
+
+    asyncio.run(run())
+
+
+def test_head_turn_is_tracked_for_eye_compensation() -> None:
+    from ibot.messages import HeadTurned
+
+    async def run() -> None:
+        bus = Bus()
+        model = FaceModel(bus)
+        bus.publish(HeadTurned(0.4))
+        await bus.drain()
+        assert model.snapshot().head_x == 0.4
+
+    asyncio.run(run())
+
+
+def test_joined_lines_share_one_caption() -> None:
+    async def run() -> None:
+        bus = Bus()
+        model = FaceModel(bus, clock=lambda: 7.0)
+        bus.publish(Say("u1", "Fair enough."))
+        bus.publish(Say("u2", "What did you do next?"))
+        bus.publish(SpeechStarted("u1"))
+        bus.publish(SpeechStarted("u2", continues=True))
+        await bus.drain()
+        s = model.snapshot()
+        assert s.robot_caption == "Fair enough. What did you do next?" and s.caption_at == 7.0
+        bus.publish(SpeechFinished("u1"))
+        await bus.drain()
+        assert not model.snapshot().caption_done
+        bus.publish(SpeechFinished("u2"))
+        await bus.drain()
+        assert model.snapshot().caption_done
         await bus.close()
 
     asyncio.run(run())

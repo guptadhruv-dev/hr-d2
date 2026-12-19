@@ -46,6 +46,11 @@ def main() -> int:
     else:
         print(f"Mac voice NOT reachable at {cfg.mac_voice_url}")
         ok = False
+    if not cfg.tts_model.exists():
+        print(f"Kokoro not installed at {cfg.tts_model}; skipped")
+        if speaker is not None:
+            speaker.close()
+        return 0 if ok else 1
     kokoro = KokoroSynth(cfg)
     for text in LINES:
         started = time.monotonic()

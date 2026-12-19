@@ -48,8 +48,8 @@ class MacTranscriber:
         self._up: bool | None = None
         self._checked = 0.0
 
-    async def available(self) -> bool:
-        if self._up is not None and time.monotonic() - self._checked < self._interval:
+    async def available(self, fresh: bool = False) -> bool:
+        if not fresh and self._up is not None and time.monotonic() - self._checked < self._interval:
             return self._up
         try:
             r = await self._http.get("/health", timeout=1.0)
@@ -118,14 +118,33 @@ class LocalParakeet:
 
 
 class AccurateTranscriber:
-    def __init__(self, mac: MacTranscriber | None, local: LocalParakeet | None) -> None:
+    def __init__(
+        self, mac: MacTranscriber | None, local: LocalParakeet | None, wait_s: float = 0.0
+    ) -> None:
         self._mac = mac
         self._local = local
+        self._wait_s = wait_s
+
+    async def _mac_up(self) -> bool:
+        if self._mac is None:
+            return False
+        if await self._mac.available():
+            return True
+        if self._wait_s <= 0:
+            return False
+        log.warning("Mac ears unreachable; waiting up to %.0fs for them", self._wait_s)
+        deadline = time.monotonic() + self._wait_s
+        while time.monotonic() < deadline:
+            await asyncio.sleep(1.0)
+            if await self._mac.available(fresh=True):
+                log.info("Mac ears are back")
+                return True
+        return False
 
     async def transcribe(self, samples: np.ndarray) -> str:
         started = time.monotonic()
         samples = normalized(samples)
-        if self._mac is not None and await self._mac.available():
+        if await self._mac_up():
             try:
                 text = await self._mac.transcribe(samples)
                 log.info(

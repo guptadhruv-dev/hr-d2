@@ -17,7 +17,7 @@ remote "sudo -n true" 2>/dev/null || {
 
 DISK=$(remote "lsblk -npo PKNAME \$(findmnt -no SOURCE /)")
 [[ -n $DISK ]] || { echo "could not find the disk that holds /" >&2; exit 1; }
-USED_KB=$(remote "df -Pk --output=used / | tail -1")
+USED_KB=$(remote "df -Pk / | awk 'NR == 2 {print \$3}'")
 FREE_KB=$(df -Pk "$ROOT" | awk 'NR==2{print $4}')
 (( FREE_KB > USED_KB )) || { echo "not enough space on the Mac for a backup of ${USED_KB} KB" >&2; exit 1; }
 COMPRESS=$(remote "command -v zstd >/dev/null && echo zstd || echo gzip")

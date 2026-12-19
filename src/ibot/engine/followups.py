@@ -37,3 +37,21 @@ _REPEAT_REQUEST = re.compile(
 def is_repeat_request(text: str) -> bool:
     lowered = text.lower().strip()
     return len(lowered.split()) <= 12 and bool(_REPEAT_REQUEST.search(lowered))
+
+
+_END_REQUEST = re.compile(
+    r"\b(?:(?:end|stop|finish|quit|wrap up)\s+(?:the|this|our)\s+(?:interview|session|practice)"
+    r"|(?:i|we)(?:\s+want|\s+wanna|\s+would\s+like|'d\s+like)\s+to\s+(?:stop|end|finish|quit)\b"
+    r"|let'?s\s+(?:stop|end|finish|wrap\s+(?:it\s+)?up)\b"
+    r"|that'?s\s+(?:enough|all)\s+for\s+(?:today|now)"
+    r"|i\s+(?:have|need|got)\s+to\s+go\b)"
+)
+_NEGATION = re.compile(r"\b(?:don'?t|do not|not|never|no)\b")
+
+
+def wants_to_end(text: str) -> bool:
+    lowered = text.lower().replace("\u2019", "'").strip()
+    if len(lowered.split()) > 15:
+        return False
+    match = _END_REQUEST.search(lowered)
+    return bool(match) and not _NEGATION.search(lowered[: match.start()])

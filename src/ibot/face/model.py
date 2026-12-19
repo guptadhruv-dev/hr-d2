@@ -9,7 +9,9 @@ from ibot.analytics.report import Report
 from ibot.bus import Bus
 from ibot.messages import (
     Gesture,
+    HeadTurned,
     Listen,
+    PersonSeen,
     Phase,
     PhaseChanged,
     ReportReady,
@@ -44,6 +46,10 @@ class FaceState:
     report: Report | None = None
     session_id: str = ""
     mac_brain: bool = False
+    person_x: float = 0.0
+    person_y: float = 0.0
+    person_at: float = -10.0
+    head_x: float = 0.0
     links: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
 
@@ -74,6 +80,8 @@ class FaceModel:
         bus.subscribe(Gesture, self._on_gesture, name="face-gesture")
         bus.subscribe(ShowMood, self._on_mood, name="face-mood")
         bus.subscribe(ReportReady, self._on_report, name="face-report")
+        bus.subscribe(PersonSeen, self._on_person, name="face-person")
+        bus.subscribe(HeadTurned, self._on_head, name="face-head")
 
     def snapshot(self) -> FaceState:
         with self._lock:
@@ -89,6 +97,12 @@ class FaceModel:
         with self._lock:
             self._state = replace(self._state, **changes)
 
+    def _on_person(self, msg: PersonSeen) -> None:
+        self._update(person_x=msg.x, person_y=msg.y, person_at=self._clock())
+
+    def _on_head(self, msg: HeadTurned) -> None:
+        self._update(head_x=msg.x)
+
     def _on_expression(self, msg: SetExpression) -> None:
         if msg.name in EXPRESSIONS:
             self._update(expression=msg.name)
@@ -100,7 +114,12 @@ class FaceModel:
 
     def _on_speech_started(self, msg: SpeechStarted) -> None:
         text = self._pending.pop(msg.utterance_id, None)
-        if text is not None:
+        if text is not None and msg.continues and self._speaking is not None:
+            _, chars, started = self._speaking
+            joined = f"{self._state.robot_caption} {text}".strip()
+            self._speaking = (msg.utterance_id, chars + len(text) + 1, started)
+            self._update(robot_caption=joined)
+        elif text is not None:
             now = self._clock()
             self._speaking = (msg.utterance_id, len(text), now)
             self._update(robot_caption=text, caption_at=now, caption_done=False)

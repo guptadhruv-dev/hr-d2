@@ -2,6 +2,7 @@
 Description=HR-D2 interview robot
 After=network-online.target sound.target hrd2-perf.service
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 User=@USER@
@@ -9,8 +10,12 @@ SupplementaryGroups=video render input audio i2c
 WorkingDirectory=@ROOT@
 Environment=SDL_VIDEODRIVER=kmsdrm
 Environment=PYTHONUNBUFFERED=1
+Environment=HRD2_SAFE_MODE=/var/lib/hrd2/safe-mode
+ExecStartPre=-+/usr/local/bin/hrd2-boot-guard start
 ExecStart=@ROOT@/.venv/bin/python -m ibot run
-Restart=on-failure
+ExecStartPost=-+/usr/bin/systemd-run --on-active=180 --collect /bin/sh -c 'systemctl is-active -q hrd2 && /usr/local/bin/hrd2-boot-guard stable'
+ExecStopPost=+/bin/sh -c '[ "$SERVICE_RESULT" = success ] && /usr/local/bin/hrd2-boot-guard stable || true'
+Restart=always
 RestartSec=3
 TimeoutStopSec=20
 

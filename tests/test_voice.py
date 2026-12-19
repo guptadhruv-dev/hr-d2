@@ -98,6 +98,31 @@ def test_unreachable_mac_uses_kokoro(tmp_path: Path) -> None:
     assert list(chunks) and synth.calls == ["I see."]
 
 
+def test_without_kokoro_a_down_mac_gives_silence(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down")
+
+    mac = MacSynth(_cfg(tmp_path), transport=httpx.MockTransport(handler))
+    chunks, rate = open_line("First. Second.", None, mac)
+    assert rate == 24000 and not np.concatenate(list(chunks)).any()
+
+
+@pytest.mark.asyncio
+async def test_voice_without_kokoro_still_finishes_lines(tmp_path: Path) -> None:
+    bus = Bus()
+    finished: list[str] = []
+    bus.subscribe(SpeechFinished, lambda m: finished.append(m.utterance_id))
+    voice = Voice(bus, _cfg(tmp_path), Speaker(), None, BrokenMac())
+    bus.publish(Say("u1", "Hello."))
+    for _ in range(100):
+        if finished:
+            break
+        await asyncio.sleep(0.01)
+    assert finished == ["u1"]
+    await voice.close()
+    await bus.close()
+
+
 @pytest.mark.asyncio
 async def test_voice_finishes_the_line_and_keeps_working_after_a_failure(tmp_path: Path) -> None:
     bus = Bus()

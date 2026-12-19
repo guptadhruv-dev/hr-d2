@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: deploy/deploy.sh USER@HOST [--mac-host NAME] [--wifi-password PASS] [--bundle] [--no-npu] [--https] [--restart]" >&2
+  echo "usage: deploy/deploy.sh USER@HOST [--mac-host NAME] [--wifi-password PASS] [--bundle] [--no-npu] [--https] [--restart] [--force]" >&2
   exit 2
 }
 
@@ -14,6 +14,7 @@ RESTART=0
 BUNDLE=0
 NO_NPU=0
 HTTPS=0
+FORCE=0
 while [[ $# -gt 0 ]]; do
   case $1 in
     --mac-host) MAC_HOST=$2; shift 2 ;;
@@ -22,12 +23,18 @@ while [[ $# -gt 0 ]]; do
     --bundle) BUNDLE=1; shift ;;
     --no-npu) NO_NPU=1; shift ;;
     --https) HTTPS=1; shift ;;
+    --force) FORCE=1; shift ;;
     *) usage ;;
   esac
 done
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REMOTE_DIR=hrd2
+PHASE=$(ssh "$TARGET" "curl -s -m 2 http://127.0.0.1:8000/api/status" 2>/dev/null | sed -n 's/.*"phase":"\([a-z]*\)".*/\1/p')
+if [[ -n $PHASE && $PHASE != idle && $PHASE != done && $FORCE == 0 ]]; then
+  echo "an interview is in progress on the robot (phase $PHASE); deploy after it ends, or pass --force" >&2
+  exit 1
+fi
 if [[ $HTTPS == 1 ]]; then
   bash "$ROOT/deploy/prepare-https.sh"
 fi
@@ -36,7 +43,7 @@ rsync -az --delete \
   --exclude .venv --exclude models --exclude /bundle --exclude data --exclude .archived --exclude pi-backup \
   --exclude .agent --exclude mac --exclude .git --exclude __pycache__ --exclude '*.egg-info' \
   --exclude .pytest_cache --exclude .ruff_cache --exclude .DS_Store \
-  --exclude config/local.toml --exclude config/robot.toml \
+  --exclude config/local.toml --exclude config/robot.toml --exclude /.env \
   "$ROOT/" "$TARGET:$REMOTE_DIR/"
 
 if [[ $BUNDLE == 1 ]]; then
@@ -69,6 +76,18 @@ text = text.replace("@MAC_HOST@", json.dumps(host)[1:-1]).replace("@WIFI_PASSWOR
 sys.stdout.write(text)
 PY
   echo "wrote $REMOTE_DIR/config/local.toml (Mac host $MAC_HOST, hotspot password $WIFI_PASSWORD)"
+fi
+if ssh "$TARGET" "grep -q ':1234/v1' $REMOTE_DIR/config/local.toml"; then
+  ssh "$TARGET" "sed -i 's#:1234/v1#:11435/v1#' $REMOTE_DIR/config/local.toml"
+  echo "moved the robot's Mac brain URL from LM Studio (port 1234) to oMLX (port 11435)"
+fi
+
+OMLX_KEY=${OMLX_API_KEY:-$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}OMLX_API_KEY=//p' "$ROOT/.env" 2>/dev/null | tail -1 | tr -d "\"' ")}
+if [[ -n $OMLX_KEY ]]; then
+  printf 'OMLX_API_KEY=%s\n' "$OMLX_KEY" | ssh "$TARGET" "umask 077; cat > $REMOTE_DIR/.env"
+  echo "wrote $REMOTE_DIR/.env (oMLX API key)"
+else
+  echo "warning: no OMLX_API_KEY in the environment or .env; the robot's Mac brain stays off" >&2
 fi
 
 if [[ $HTTPS == 1 ]]; then

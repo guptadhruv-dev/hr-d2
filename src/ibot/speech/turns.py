@@ -18,6 +18,7 @@ class TurnTiming:
     max_answer_s: float
     min_speech_s: float = 0.25
     auto_continue: bool = True
+    max_turn_s: float = 540.0
 
 
 class TurnDetector:

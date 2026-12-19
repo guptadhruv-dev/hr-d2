@@ -190,7 +190,7 @@ def main() -> int:
     if args.no_face:
         overrides["robot"]["face"] = "none"
     if args.mac_local:
-        overrides["brain"] = {"mac_url": "http://127.0.0.1:1234/v1"}
+        overrides["brain"] = {"mac_url": "http://127.0.0.1:11435/v1"}
         overrides["asr"] = {"mac_url": "http://127.0.0.1:8090"}
         overrides["speech"] = {"mac_voice_url": "http://127.0.0.1:8091"}
     config = load_config(overrides=overrides)

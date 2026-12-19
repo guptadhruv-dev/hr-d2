@@ -50,9 +50,18 @@ def build_plan(
     questions += mains
     if settings.candidate_questions:
         questions.append(CANDIDATE_QUESTION)
-    role = settings.role.strip()
-    role = f"this {role} position" if role else "this position"
-    return Plan(tuple(_with_role(q, role) for q in questions))
+    return Plan(tuple(_with_role(q, role_phrase(settings.role)) for q in questions))
+
+
+_ROLE_NOUNS = ("role", "position", "job", "internship", "apprenticeship", "placement")
+
+
+def role_phrase(role: str) -> str:
+    words = [w if w.isupper() and len(w) > 1 else w.lower() for w in role.split()]
+    if not words:
+        return "this role"
+    text = " ".join(words)
+    return f"this {text}" if words[-1] in _ROLE_NOUNS else f"this {text} role"
 
 
 def _sample(pool: list[Question], k: int, rng: random.Random) -> list[Question]:

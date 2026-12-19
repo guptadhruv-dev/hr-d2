@@ -6,13 +6,25 @@ VOICE="$ROOT/mac/hrd2-voice"
 HOST=$(scutil --get LocalHostName).local
 mkdir -p "$ROOT/data"
 
-if curl -fsS -m 2 http://127.0.0.1:1234/v1/models | grep -q '"qwen/qwen4-35b-a3b"'; then
-  echo "LM Studio: qwen/qwen4-35b-a3b loaded"
-elif [[ -x $HOME/.lmstudio/bin/lms ]] && curl -fsS -m 2 http://127.0.0.1:1234/v1/models >/dev/null 2>&1; then
-  "$HOME/.lmstudio/bin/lms" load qwen/qwen4-35b-a3b -c 131072 --parallel 2 --speculative-draft-mtp -y >/dev/null
-  echo "LM Studio: loaded qwen/qwen4-35b-a3b (GGUF Q4_K_M, 128K context, 2 parallel, MTP drafting)"
+OMLX_KEY=${OMLX_API_KEY:-$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}OMLX_API_KEY=//p' "$ROOT/.env" 2>/dev/null | tail -1 | tr -d "\"' ")}
+OMLX_MODEL=${OMLX_MODEL:-Qwen4-35B-A3B-oQ4e-mtp}
+if ! curl -fsS -m 2 http://127.0.0.1:11435/health >/dev/null 2>&1; then
+  echo "oMLX: not running on port 11435; launch the oMLX menu-bar app (server on 0.0.0.0:11435)" >&2
+  exit 1
+elif [[ -z $OMLX_KEY ]]; then
+  echo "oMLX: OMLX_API_KEY is missing; copy .env.example to .env and set it to oMLX's API key" >&2
+  exit 1
 else
-  echo "LM Studio: start the server and load qwen/qwen4-35b-a3b (Developer tab, Serve on Local Network on)" >&2
+  CODE=$(curl -sS -m 5 -o "$ROOT/data/omlx-models.json" -w '%{http_code}' -K - http://127.0.0.1:11435/v1/models <<<"header = \"Authorization: Bearer $OMLX_KEY\"")
+  if [[ $CODE == 401 ]]; then
+    echo "oMLX: the API key in .env was rejected (HTTP 401); set OMLX_API_KEY to oMLX's API key" >&2
+    exit 1
+  elif grep -q "\"$OMLX_MODEL\"" "$ROOT/data/omlx-models.json"; then
+    echo "oMLX: $OMLX_MODEL available (loads on first request; reloads after 10 idle minutes)"
+  else
+    echo "oMLX: $OMLX_MODEL is not offered (HTTP $CODE); check the model in the oMLX app" >&2
+    exit 1
+  fi
 fi
 
 if curl -fsS -m 2 http://127.0.0.1:8090/health >/dev/null 2>&1; then
@@ -53,6 +65,6 @@ else
   fi
 fi
 
-for url in "http://$HOST:1234/v1/models" "http://$HOST:8090/health" "http://$HOST:8091/health"; do
+for url in "http://$HOST:11435/health" "http://$HOST:8090/health" "http://$HOST:8091/health"; do
   if curl -fsS -m 2 "$url" >/dev/null; then echo "reachable: $url"; else echo "NOT reachable: $url" >&2; fi
 done

@@ -57,6 +57,7 @@ class PlanReady(Event):
 @dataclass(frozen=True, slots=True)
 class SpeechStarted(Event):
     utterance_id: str
+    continues: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +68,18 @@ class SpeechFinished(Event):
 @dataclass(frozen=True, slots=True)
 class UserSpeechStarted(Event):
     pass
+
+
+@dataclass(frozen=True, slots=True)
+class PersonSeen(Event):
+    x: float
+    y: float
+    size: float
+
+
+@dataclass(frozen=True, slots=True)
+class HeadTurned(Event):
+    x: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +101,11 @@ class FollowUpDecided(Event):
     reaction: str | None = None
     relisten: bool = False
     mood: str | None = None
+    end: bool = False
+    switch: bool = False
+    focus: str = ""
+    focus_kind: str = ""
+    next_question: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +192,10 @@ class DecideFollowUp(Command):
     history: tuple[tuple[str, str], ...] = ()
     name: str = ""
     recent_lines: tuple[str, ...] = ()
+    ack: str = ""
+    focus: str = ""
+    focus_kind: str = ""
+    allow_switch: bool = False
 
 
 @dataclass(frozen=True, slots=True)

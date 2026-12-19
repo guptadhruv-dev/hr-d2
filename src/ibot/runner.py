@@ -39,6 +39,21 @@ async def _main(
         await robot.close()
 
 
+def _show_face(robot: Robot, config: Config, on_key: Any, done: threading.Event) -> None:
+    from ibot.face.render import FaceWindow
+
+    delay = 2.0
+    while not done.is_set():
+        try:
+            FaceWindow(robot.face, fullscreen=config.robot.fullscreen).run(on_key, done)
+            return
+        except Exception:
+            log.exception("face stopped; the interview goes on, retrying in %.0fs", delay)
+        if done.wait(delay):
+            return
+        delay = min(60.0, delay * 2)
+
+
 def run_robot(
     config: Config,
     *,
@@ -78,12 +93,9 @@ def run_robot(
         print(f"startup failed: {holder['error']}", file=sys.stderr)
         return 1
     if config.robot.face == "pygame" and robot.face is not None:
-        from ibot.face.render import FaceWindow
-
-        window = FaceWindow(robot.face, fullscreen=config.robot.fullscreen)
         loop = holder["loop"]
         try:
-            window.run(lambda key: loop.call_soon_threadsafe(robot.key, key), done)
+            _show_face(robot, config, lambda key: loop.call_soon_threadsafe(robot.key, key), done)
         finally:
             stop()
     else:

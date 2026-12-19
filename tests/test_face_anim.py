@@ -238,3 +238,38 @@ def test_pupils_widen_with_interest_and_narrow_when_stern() -> None:
 
     assert MOODS["stern"]["pupil"] < POSES["neutral"]["pupil"] < MOODS["impressed"]["pupil"]
     assert POSES["attentive"]["pupil"] > POSES["neutral"]["pupil"]
+
+
+def test_thinking_glances_and_speech_aversion_beat_look_at() -> None:
+    animator = FaceAnimator(random.Random(2))
+    state = FaceState(phase=Phase.ACKNOWLEDGING, expression="thinking")
+    person = (0.5, 0.1)
+    aside = tracking = longest = run = 0
+    now = 0.0
+    for _ in range(30 * 12):
+        now += 1 / 30
+        animator.look_at(*person, now)
+        a = animator.step(state, 0.0, now, 1 / 30)
+        if (a.target_gx, a.target_gy) == person:
+            tracking, run = tracking + 1, 0
+        else:
+            aside, run = aside + 1, run + 1
+            longest = max(longest, run)
+    assert aside > 30 and tracking > 3 * 30
+    assert longest <= 1.3 * 30 + 1
+
+    animator = FaceAnimator(random.Random(4))
+    state = FaceState(phase=Phase.ASKING, expression="neutral")
+    averted = tracked = 0
+    for _ in range(10):
+        for level in (0.0, 0.1):
+            for _ in range(45):
+                now += 1 / 30
+                animator.look_at(*person, now)
+                a = animator.step(state, level, now, 1 / 30)
+                if now < a.avert_until:
+                    assert (a.target_gx, a.target_gy) == (a.avert_x, a.avert_y)
+                    averted += 1
+                elif (a.target_gx, a.target_gy) == person:
+                    tracked += 1
+    assert averted > 0 and tracked > 30 * 10

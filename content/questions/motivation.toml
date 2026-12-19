@@ -2,7 +2,7 @@ focus = "motivation"
 
 [[questions]]
 id = "motivation-why-role"
-text = "Why are you interested in {role}?"
+text = "So what draws you to {role}?"
 
 [[questions]]
 id = "motivation-fit"
@@ -10,12 +10,12 @@ text = "What makes you a good fit for {role}?"
 
 [[questions]]
 id = "motivation-five-years"
-text = "Where would you like your career to be in five years, and how does {role} fit into that?"
+text = "Where would you like your career to be in five years?"
 
 [[questions]]
 id = "motivation-learn"
-text = "What do you hope to learn in {role}?"
+text = "What are you hoping to learn in {role}?"
 
 [[questions]]
 id = "motivation-strength"
-text = "What strength would you bring to {role} that other candidates might not?"
+text = "What would you bring to {role} that someone else might not?"

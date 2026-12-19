@@ -85,6 +85,7 @@ class MicEars:
             end_of_turn_s=cfg.end_of_turn_s,
             no_speech_timeout_s=cfg.no_speech_timeout_s,
             max_answer_s=cfg.max_answer_s,
+            max_turn_s=cfg.max_turn_s,
         )
         self._vad = make_vad(cfg.vad_model, cfg.vad_threshold)
         self._turn_id = 0
@@ -197,6 +198,7 @@ class MicEars:
         mic = None if phone else self._mic
         if not phone and mic is None:
             return None
+        deadline = time.monotonic() + capture.timing.max_turn_s
         time.sleep(_ECHO_GUARD_S)
         if mic is not None:
             mic.flush()
@@ -211,6 +213,9 @@ class MicEars:
         self._loop.call_soon_threadsafe(self._set_active, capture, True)
         while capture is self._capture:
             if capture.finished.is_set() and (not phone or frames.empty()):
+                break
+            if time.monotonic() >= deadline:
+                log.warning("turn reached %.0fs; ending it", capture.timing.max_turn_s)
                 break
             try:
                 block = frames.get(timeout=0.1)
@@ -232,7 +237,12 @@ class MicEars:
                 if not capture.timing.auto_continue:
                     self._loop.call_soon_threadsafe(self._notify_limit, capture)
                     while capture is self._capture and not capture.finished.wait(0.1):
-                        pass
+                        if time.monotonic() >= deadline:
+                            log.warning(
+                                "no Continue within %.0fs; ending the turn",
+                                capture.timing.max_turn_s,
+                            )
+                            break
                 break
             if state is TurnState.WAITING:
                 while audio and heard - audio_start - audio[0].size >= pre_roll:

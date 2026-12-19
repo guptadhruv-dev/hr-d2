@@ -38,7 +38,7 @@ class PlannerTest(unittest.TestCase):
         p = plan(focus="motivation", role="data analyst intern", question_count=5)
         texts = " ".join(q.text for q in p.questions)
         self.assertNotIn("{role}", texts)
-        self.assertIn("this data analyst intern position", texts)
+        self.assertIn("this data analyst intern role", texts)
 
     def test_bank_rejects_duplicates_and_bad_focus(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

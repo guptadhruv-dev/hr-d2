@@ -53,7 +53,7 @@ async def main() -> int:
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--mac-local", action="store_true")
     args = parser.parse_args()
-    overrides = {"brain": {"mac_url": "http://127.0.0.1:1234/v1"}} if args.mac_local else {}
+    overrides = {"brain": {"mac_url": "http://127.0.0.1:11435/v1"}} if args.mac_local else {}
     clients = make_clients(load_config(overrides=overrides).brain)
     print(f"answer ≈ {len(ANSWER.split())} words")
     ok = []

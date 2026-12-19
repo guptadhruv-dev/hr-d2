@@ -9,6 +9,7 @@ Pose = dict[str, float]
 Keyframe = tuple[float, Mapping[str, float]]
 
 LIMIT = 0.95
+MIN_JERK_PEAK = 1.875
 
 
 class CalibrationError(ValueError):
@@ -76,14 +77,16 @@ def trajectory(
     segments: dict[str, list[tuple[float, float, float, float]]] = {}
     last_t = {name: 0.0 for name in start}
     last_v = dict(start)
+    written = end = 0.0
     for t, targets in sorted(keyframes, key=lambda k: k[0]):
-        for name, value in targets.items():
-            if name not in pose:
-                continue
-            v = max(-LIMIT, min(LIMIT, value))
-            segments.setdefault(name, []).append((last_t[name], t, last_v[name], v))
-            last_t[name], last_v[name] = t, v
-    end = max((k[0] for k in keyframes), default=0.0)
+        moves = {n: max(-LIMIT, min(LIMIT, v)) for n, v in targets.items() if n in pose}
+        at = end + (t - written)
+        for name, v in moves.items():
+            at = max(at, last_t[name] + MIN_JERK_PEAK * abs(v - last_v[name]) / max_speed)
+        for name, v in moves.items():
+            segments.setdefault(name, []).append((last_t[name], at, last_v[name], v))
+            last_t[name], last_v[name] = at, v
+        written, end = t, at
     steps = round(end * rate_hz)
     dt = 1.0 / rate_hz
     final = {name: segs[-1][3] for name, segs in segments.items()}
@@ -124,12 +127,100 @@ GESTURES: dict[str, list[Keyframe]] = {
         ),
     ],
     "wave": [
-        (0.5, {"right_shoulder": 0.8, "right_elbow": 0.0}),
-        (0.75, {"right_elbow": -0.8}),
-        (1.0, {"right_elbow": 0.8}),
-        (1.25, {"right_elbow": -0.8}),
-        (1.5, {"right_elbow": 0.8}),
-        (1.8, {"right_elbow": 0.0}),
-        (2.4, {"right_shoulder": 0.0}),
+        (1.0, {"right_shoulder": 0.7, "right_elbow": 0.0}),
+        (1.5, {"right_elbow": -0.5}),
+        (2.0, {"right_elbow": 0.5}),
+        (2.5, {"right_elbow": -0.5}),
+        (3.0, {"right_elbow": 0.5}),
+        (3.5, {"right_elbow": 0.0}),
+        (4.5, {"right_shoulder": 0.0}),
     ],
+    "nod": [
+        (0.45, {"right_elbow": 0.3}),
+        (1.0, {"right_elbow": 0.0}),
+    ],
+    "ask": [
+        (
+            0.7,
+            {"right_shoulder": 0.3, "left_shoulder": -0.3, "right_elbow": 0.4, "left_elbow": -0.4},
+        ),
+        (1.4, {"right_shoulder": 0.3, "left_shoulder": -0.3}),
+        (
+            2.2,
+            {"right_shoulder": 0.0, "left_shoulder": 0.0, "right_elbow": 0.0, "left_elbow": 0.0},
+        ),
+    ],
+    "idle_look_left": [(1.5, {"neck": -0.2}), (3.5, {"neck": -0.2}), (5.0, {"neck": 0.0})],
+    "idle_look_right": [(1.5, {"neck": 0.2}), (3.5, {"neck": 0.2}), (5.0, {"neck": 0.0})],
+    "idle_shift_left": [(2.0, {"torso": -0.12}), (4.0, {"torso": -0.12}), (6.0, {"torso": 0.0})],
+    "idle_shift_right": [(2.0, {"torso": 0.12}), (4.0, {"torso": 0.12}), (6.0, {"torso": 0.0})],
 }
+
+GESTURES.update(
+    {
+        "talk_open": [
+            (
+                1.2,
+                {
+                    "right_shoulder": 0.2,
+                    "left_shoulder": -0.2,
+                    "right_elbow": 0.3,
+                    "left_elbow": -0.3,
+                },
+            ),
+            (2.2, {"right_elbow": 0.3, "left_elbow": -0.3}),
+            (
+                3.4,
+                {
+                    "right_shoulder": 0.0,
+                    "left_shoulder": 0.0,
+                    "right_elbow": 0.0,
+                    "left_elbow": 0.0,
+                },
+            ),
+        ],
+        "talk_right": [
+            (1.0, {"right_shoulder": 0.25, "right_elbow": 0.35}),
+            (1.8, {"right_elbow": 0.15}),
+            (2.5, {"right_elbow": 0.35}),
+            (3.6, {"right_shoulder": 0.0, "right_elbow": 0.0}),
+        ],
+        "talk_left": [
+            (1.0, {"left_shoulder": -0.25, "left_elbow": -0.35}),
+            (2.0, {"left_elbow": -0.35}),
+            (3.2, {"left_shoulder": 0.0, "left_elbow": 0.0}),
+        ],
+        "talk_beat": [
+            (0.7, {"right_elbow": 0.25}),
+            (1.4, {"right_elbow": 0.05}),
+            (2.1, {"right_elbow": 0.25}),
+            (3.0, {"right_elbow": 0.0}),
+        ],
+        "listen_settle": [
+            (2.0, {"right_elbow": 0.08, "left_elbow": -0.08}),
+            (4.0, {"right_elbow": 0.08, "left_elbow": -0.08}),
+            (6.0, {"right_elbow": 0.0, "left_elbow": 0.0}),
+        ],
+        "listen_hand": [
+            (2.0, {"right_elbow": 0.12}),
+            (4.5, {"right_elbow": 0.12}),
+            (6.5, {"right_elbow": 0.0}),
+        ],
+        "idle_arms": [
+            (2.0, {"right_elbow": 0.15, "left_elbow": -0.15}),
+            (4.0, {"right_elbow": 0.0, "left_elbow": 0.0}),
+        ],
+    }
+)
+
+IDLE = ("idle_look_left", "idle_look_right", "idle_shift_left", "idle_shift_right", "idle_arms")
+TALK = ("talk_open", "talk_right", "talk_left", "talk_beat")
+LISTEN = ("listen_settle", "listen_hand")
+AMBIENT = frozenset(IDLE + TALK + LISTEN)
+GENTLE = 1.0
+LISTEN_SPEED = 0.5
+SPEEDS = {"wave": 2.5, "nod": 1.5, **dict.fromkeys(LISTEN, LISTEN_SPEED)}
+
+
+def moves_head(name: str) -> bool:
+    return any({"neck", "torso"} & set(targets) for _, targets in GESTURES[name])

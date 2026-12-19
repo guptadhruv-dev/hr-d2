@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 import tomllib
 import types
 import typing
@@ -95,6 +96,9 @@ class BrainConfig:
     probe_interval_s: float
     tailor_timeout_s: float
     report_timeout_s: float
+    request_timeout_s: float = 180.0
+    connect_timeout_s: float = 3.0
+    keep_warm_s: float = 420.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +108,7 @@ class AsrConfig:
     mac_timeout_s: float
     local_model_dir: Path
     local_threads: int
+    mac_wait_s: float = 20.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,10 +130,17 @@ class SpeechConfig:
     mac_voice_enabled: bool
     mac_voice_url: str
     mac_voice_first_audio_s: float
+    quick_ack: bool = True
+    join_lines: bool = True
+    max_turn_s: float = 540.0
 
     def __post_init__(self) -> None:
         if not -20 <= self.input_gain_db <= 40:
             raise ConfigError("speech.input_gain_db must be between -20 and 40")
+        if not 60 <= self.max_turn_s <= 570:
+            raise ConfigError("speech.max_turn_s must be between 60 and 570 (oMLX unloads at 600)")
+        if self.max_answer_s > self.max_turn_s:
+            raise ConfigError("speech.max_answer_s must not exceed speech.max_turn_s")
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +172,23 @@ class BodyConfig:
     address: int
     frequency_hz: float
     calibration: Path
+    follow: bool = True
+    neck_gain: float = 0.8
+    torso_speed: float = 0.2
+
+
+@dataclass(frozen=True, slots=True)
+class VisionConfig:
+    enabled: bool
+    device: int
+    width: int
+    height: int
+    fps: float
+    model: Path
+    min_score: float
+    min_face_px: int
+    lost_after_s: float
+    mirror: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +202,7 @@ class Config:
     speech: SpeechConfig
     robot: RobotConfig
     body: BodyConfig
+    vision: VisionConfig
 
 
 def load_config(
@@ -184,9 +214,36 @@ def load_config(
     for local in (root / "config/local.toml", root / "data/https/robot.toml"):
         if local.exists():
             data = _deep_merge(data, _read_toml(local))
+    brain = {
+        key: value
+        for key, name in (("mac_url", "OMLX_BASE_URL"), ("mac_model", "OMLX_MODEL"))
+        if (value := env(name, root))
+    }
+    if brain:
+        data = _deep_merge(data, {"brain": brain})
     if overrides:
         data = _deep_merge(data, overrides)
     return _resolve_paths(build(Config, data, "config"), root)
+
+
+def env(name: str, root: Path = REPO_ROOT) -> str:
+    value = os.environ.get(name, "").strip()
+    return value or read_env_file(root / ".env").get(name, "")
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    try:
+        lines = path.read_text().splitlines()
+    except (FileNotFoundError, UnicodeDecodeError):
+        return {}
+    values = {}
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.removeprefix("export ").split("=", 1)
+        values[key.strip()] = value.strip().strip("'\"")
+    return values
 
 
 def _resolve_paths(obj: Any, root: Path) -> Any:
